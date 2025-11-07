@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Student Analytics Hub | Company Sentiment Dashboard</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://unpkg.com/vanilla-tilt@1.8.1/dist/vanilla-tilt.min.js"></script>
+    <style>
+        /* CSS for Notification animation, moved from app.js */
+        @keyframes slideIn { 
+            from { right: -300px; opacity: 0; } 
+            to { right: 20px; opacity: 1; } 
+        }
+    </style>
+</head>
+<body>
+    <header class="main-header">
+        <div class="logo">
+            <!-- ✅ Updated: replaced emoji icon with image logo -->
+            <img src="DYP RAIT LOGO.png" alt="DYPU Logo" class="logo-img">
+            <span>DYPU Companies Reviews</span>
+        </div>
+        <nav>
+            <a href="#" class="nav-link active">Dashboard</a>
+        </nav>
+    </header>
+
+    <div class="dashboard-container">
+        <div class="hero-stats">
+            <div class="stat-card" data-tilt>
+                <div class="stat-icon positive-glow">📈</div>
+                <div class="stat-content">
+                    <h3 id="total-positive">0</h3>
+                    <p>Positive Reviews</p>
+                </div>
+            </div>
+            <div class="stat-card" data-tilt>
+                <div class="stat-icon negative-glow">📉</div>
+                <div class="stat-content">
+                    <h3 id="total-negative">0</h3>
+                    <p>Negative Reviews</p>
+                </div>
+            </div>
+            <div class="stat-card" data-tilt>
+                <div class="stat-icon neutral-glow">⚖️</div>
+                <div class="stat-content">
+                    <h3 id="total-neutral">0</h3>
+                    <p>Neutral Reviews</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="dashboard-grid">
+            <div class="card form-card" data-tilt>
+                <h2>Submit Company Review</h2>
+                <p>Share your interview experience and help others</p>
+                <form id="review-form">
+                    <div class="form-group">
+                        <label for="company-name">Company Name</label>
+                        <input type="text" id="company-name" placeholder="e.g., Google, Microsoft, Amazon" required autocomplete="off">
+                        <div class="autocomplete-suggestions" id="company-suggestions"></div>
+                    </div>
+                    <div class="form-group">
+                        <label for="review-text">Your Interview Experience</label>
+                        <textarea id="review-text" rows="6" placeholder="Describe your interview process, questions asked, atmosphere, etc." required></textarea>
+                        <div class="char-counter">
+                            <span id="char-count">0</span>/500 characters
+                        </div>
+                    </div>
+                    <button type="submit" class="btn-submit">
+                        <span class="btn-text">Analyze</span>
+                        <span class="loader" style="display: none;"></span>
+                    </button>
+                </form>
+            </div>
+
+            <div class="card chart-card-large" data-tilt>
+                <h2>Company Sentiment Rankings</h2>
+                <p>AI-powered ratings based on student reviews</p>
+                <div class="chart-container">
+                    <canvas id="company-sentiment-chart"></canvas>
+                </div>
+            </div>
+
+            <div class="card chart-card-small" data-tilt>
+                <h2>Sentiment Distribution</h2>
+                <p>Overall review breakdown</p>
+                <div class="chart-container-small">
+                    <canvas id="sentiment-distribution-chart"></canvas>
+                </div>
+            </div>
+
+            <div class="card feed-card" data-tilt>
+                <h2>📝 Recent Student Reviews</h2>
+                <p>Real-time sentiment analysis results</p>
+                <div id="recent-reviews-feed" class="reviews-feed">
+                    <div class="empty-state">No reviews yet. Submit the first one!</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
