@@ -10,6 +10,12 @@ from collections import Counter
 # Load environment variables from .env file
 load_dotenv()
 
+# --- Render/Supabase proxy fix: strip proxy envs before client init ---
+for var in ("HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"):
+    if os.environ.get(var):
+        # Comment the next line if you want to keep proxies
+        os.environ.pop(var, None)
+
 app = Flask(__name__, static_folder='.', static_url_path='')
 CORS(app)
 
@@ -25,10 +31,11 @@ supabase: Client = None
 if url and key:
     try:
         supabase = create_client(url, key)
+        print("✅ Supabase client initialized")
     except Exception as e:
         print(f"❌ ERROR: Failed to create Supabase client: {e}")
 else:
-    print("❌ WARNING: Missing SUPABASE_URL or SUPABASE_KEY in .env. Database operations will fail.")
+    print("❌ WARNING: Missing SUPABASE_URL or SUPABASE_KEY in env. Database operations will fail.")
 
 # Serve Frontend
 @app.route('/')
@@ -39,30 +46,30 @@ def serve_frontend():
 @app.route('/analyze', methods=['POST'])
 def analyze_sentiment():
     if not supabase:
-        return jsonify({'error': 'Supabase connection not initialized. Check .env file.'}), 500
-        
+        return jsonify({'error': 'Supabase connection not initialized. Check env & logs.'}), 500
+
     try:
         data = request.get_json()
         if not data or 'review_text' not in data:
             return jsonify({'error': 'Missing review_text'}), 400
-        
+
         review_text = data['review_text']
         company_name = data.get('company_name', 'Unknown')
-        
+
         # AI Analysis
         sentiment_scores = analyzer.polarity_scores(review_text)
         compound_score = sentiment_scores['compound']
-        
+
         if compound_score >= 0.05:
             sentiment_label = 'positive'
         elif compound_score <= -0.05:
             sentiment_label = 'negative'
         else:
             sentiment_label = 'neutral'
-        
+
         # Score transformation (0 to 10 scale)
         dashboard_score = (compound_score + 1) * 5
-        
+
         # Insert into Supabase
         review_data = {
             "company": company_name,
@@ -70,17 +77,15 @@ def analyze_sentiment():
             "sentiment": sentiment_label,
             "score": dashboard_score
         }
-        # The .execute() call can fail if the database is inaccessible or schema is wrong
         _ = supabase.table('reviews').insert(review_data).execute()
-        
+
         return jsonify({
             'sentiment': sentiment_label,
             'score': round(dashboard_score, 2),
             'timestamp': datetime.now().isoformat()
         })
-    
+
     except Exception as e:
-        # Catch any specific database or processing errors here
         print(f"Error during analysis and Supabase insert: {e}")
         return jsonify({'error': f'Server processing failed: {e}'}), 500
 
@@ -89,9 +94,7 @@ def analyze_sentiment():
 def get_reviews():
     if not supabase:
         return jsonify({'error': 'Supabase connection not initialized.'}), 500
-
     try:
-        # Fetch last 50 reviews from Supabase
         response = supabase.table('reviews').select("*").order('timestamp', desc=True).limit(50).execute()
         return jsonify(response.data)
     except Exception as e:
@@ -100,55 +103,46 @@ def get_reviews():
 
 # ---- Helper: safe float coercion ----
 def _to_float(val, default=0.0):
-    """Coerce Supabase-returned numeric/text to float safely."""
     try:
-        # Handles int, float, Decimal, and numeric strings
         return float(val)
     except (TypeError, ValueError):
         return default
 
 # Get Statistics (Helper function to aggregate data in Python)
 def calculate_stats():
-    # Fetch all data (limit to last 1000 for performance if needed later)
     response = supabase.table('reviews').select("company, sentiment, score").execute()
     data = response.data
-    
+
     if not data:
-        # Return sensible defaults if no data is found
         return {'positive': 0, 'negative': 0, 'neutral': 0}, []
 
-    # Sentiment Distribution
     sentiments = [r.get('sentiment', 'neutral') for r in data]
     dist = Counter(sentiments)
-    
-    # Company Rankings
+
     company_scores = {}
     company_counts = {}
     for r in data:
         c = r.get('company', 'Unknown')
-        # ✅ Coerce score to float regardless of Supabase return type
         score_val = _to_float(r.get('score'), 0.0)
         company_scores[c] = company_scores.get(c, 0.0) + score_val
         company_counts[c] = company_counts.get(c, 0) + 1
-        
+
     rankings = []
     for company in company_scores:
         avg = company_scores[company] / max(company_counts[company], 1)
         rankings.append({'company': company, 'score': round(avg, 1)})
-    
+
     rankings.sort(key=lambda x: x['score'], reverse=True)
-    
     return dist, rankings
 
 @app.route('/stats', methods=['GET'])
 def get_stats():
     if not supabase:
         return jsonify({'error': 'Supabase connection not initialized.'}), 500
-
     try:
         dist, rankings = calculate_stats()
         return jsonify({
-            'sentiment_distribution': dict(dist), # Convert Counter to dict for JSON
+            'sentiment_distribution': dict(dist),
             'company_rankings': rankings
         })
     except Exception as e:
@@ -157,15 +151,12 @@ def get_stats():
 
 @app.route('/predict', methods=['GET'])
 def predict_trends():
-    # This endpoint is not directly used by the current app.js, but keeping it updated.
     if not supabase:
         return jsonify({'error': 'Supabase connection not initialized.'}), 500
-        
     try:
         dist, rankings = calculate_stats()
         total = sum(dist.values())
         positive_rate = (dist.get('positive', 0) / total * 100) if total > 0 else 0
-        
         return jsonify({
             'top_company': rankings[0]['company'] if rankings else 'N/A',
             'predicted_positive_growth': round(min(positive_rate * 0.15, 12), 1),
@@ -178,4 +169,4 @@ def predict_trends():
 
 if __name__ == '__main__':
     print(f"Server is starting. Supabase URL check: {'OK' if url and key else 'Missing credentials'}")
-    app.run(host='127.0.0.1', port=5000, debug=True)
+    app.run(host='0.0.0.0', port=int(os.environ.get('PORT', 5000)), debug=True)
